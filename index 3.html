@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mock ADA Selection Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <style>
+    html, body { height:100%; margin:0; font-family:Arial,sans-serif; color:#222; }
+    .wrap { display:flex; flex-direction:column; height:100%; }
+    header { padding:12px 14px; background:#f5f7fa; border-bottom:1px solid #d8dee8; }
+    h1 { font-size:18px; margin:0 0 5px; }
+    p { font-size:13px; margin:0; line-height:1.4; }
+    #map { flex:1; min-height:320px; }
+    footer { padding:10px 14px; background:white; border-top:1px solid #d8dee8; font-size:14px; }
+    #selected { font-weight:bold; }
+    .note { color:#555; font-size:12px; margin-top:4px; }
+    .leaflet-popup-content { line-height:1.5; }
+    button { margin-top:6px; padding:6px 10px; border:1px solid #888; border-radius:5px; background:#fff; cursor:pointer; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Mock rural-area selection map</h1>
+    <p>Test map only — all boundaries and IDs are fictional. Zoom or pan, then click an area to select it.</p>
+  </header>
+  <div id="map" role="application" aria-label="Interactive mock map"></div>
+  <footer>
+    Selected area: <span id="selected">None</span>
+    <div class="note">In this demo, selecting an area also sends its mock ID to the parent survey page when embedded in an iframe.</div>
+    <button type="button" id="clear">Clear selection</button>
+  </footer>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  const map = L.map('map').setView([44.55, -77.1], 8);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+
+  const areas = [
+    {id:'MOCK-ADA-001', name:'Mock Area 1', coords:[[44.78,-77.65],[44.90,-77.20],[44.68,-77.05],[44.55,-77.42]]},
+    {id:'MOCK-ADA-002', name:'Mock Area 2', coords:[[44.90,-77.20],[45.02,-76.72],[44.76,-76.55],[44.68,-77.05]]},
+    {id:'MOCK-ADA-003', name:'Mock Area 3', coords:[[44.55,-77.42],[44.68,-77.05],[44.40,-76.88],[44.27,-77.28]]},
+    {id:'MOCK-ADA-004', name:'Mock Area 4', coords:[[44.68,-77.05],[44.76,-76.55],[44.48,-76.45],[44.40,-76.88]]},
+    {id:'MOCK-ADA-005', name:'Mock Area 5', coords:[[44.27,-77.28],[44.40,-76.88],[44.13,-76.75],[44.02,-77.10]]},
+    {id:'MOCK-ADA-006', name:'Mock Area 6', coords:[[44.40,-76.88],[44.48,-76.45],[44.22,-76.34],[44.13,-76.75]]}
+  ];
+  let selectedLayer = null;
+  const layers = [];
+  function choose(area, layer) {
+    if (selectedLayer) selectedLayer.setStyle({color:'#356b8c', weight:2, fillColor:'#77a9c7', fillOpacity:0.35});
+    selectedLayer = layer;
+    layer.setStyle({color:'#c05a22', weight:4, fillColor:'#f2a36f', fillOpacity:0.55});
+    document.getElementById('selected').textContent = area.id + ' (' + area.name + ')';
+    // If hosted in a survey iframe, notify the parent page. The parent must listen for this message.
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({type:'MOCK_ADA_SELECTED', adaId:area.id}, '*');
+    }
+  }
+  areas.forEach(area => {
+    const layer = L.polygon(area.coords, {color:'#356b8c', weight:2, fillColor:'#77a9c7', fillOpacity:0.35}).addTo(map);
+    layer.bindPopup('<strong>' + area.name + '</strong><br>Mock ID: ' + area.id + '<br><button type="button" onclick="window.selectMockArea(\'' + area.id + '\')">Select this area</button>');
+    layer.on('click', () => choose(area, layer));
+    layers.push({area, layer});
+  });
+  window.selectMockArea = function(id) {
+    const found = layers.find(x => x.area.id === id);
+    if (found) choose(found.area, found.layer);
+  };
+  document.getElementById('clear').addEventListener('click', () => {
+    if (selectedLayer) selectedLayer.setStyle({color:'#356b8c', weight:2, fillColor:'#77a9c7', fillOpacity:0.35});
+    selectedLayer = null;
+    document.getElementById('selected').textContent = 'None';
+    if (window.parent && window.parent !== window) window.parent.postMessage({type:'MOCK_ADA_SELECTED', adaId:''}, '*');
+  });
+  map.fitBounds(L.featureGroup(layers.map(x => x.layer)).getBounds().pad(0.12));
+</script>
+</body>
+</html>
